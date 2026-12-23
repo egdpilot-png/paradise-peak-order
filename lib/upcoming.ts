@@ -208,9 +208,10 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
     // 'TBA' is a placeholder shared by several guests, never a room match.
     const roomKey = (r: string | null | undefined) => (r && r !== 'TBA' ? r : null);
     const bookedGuestIds = new Set(confirmed.map((o) => o.guest_id).filter(Boolean));
-    const bookedRooms = new Set(confirmed.map((o) => roomKey(o.room_number)).filter(Boolean));
+    const roomsOf = (list: any[]) => new Set(list.flatMap((o) => [roomKey(o.room_number), roomKey(o.guest_id ? guestById.get(o.guest_id)?.room_number : null)]).filter(Boolean));
+    const bookedRooms = roomsOf(confirmed);
     const draftGuestIds = new Set(openDrafts.map((o) => o.guest_id).filter(Boolean));
-    const draftRooms = new Set(openDrafts.map((o) => roomKey(o.room_number)).filter(Boolean));
+    const draftRooms = roomsOf(openDrafts);
 
     const inHouse = guests.filter((g) => g.check_in <= date && date < g.check_out);
     const toRemind: UpcomingGuest[] = [];

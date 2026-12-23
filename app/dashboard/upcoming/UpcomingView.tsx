@@ -121,8 +121,8 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
                     <td data-label="Order">
                       {b.chefs_choice ? 'Chef\u2019s choice'
                         : b.dishes.length === 0 ? (n.kind === 'buffet' ? 'Buffet' : '—')
-                        : b.dishes.map((d) => (
-                          <span key={d.name} className={styles.dish}>
+                        : b.dishes.map((d, i) => (
+                          <span key={`${i}-${d.name}`} className={styles.dish}>
                             {d.qty} × {d.name}{d.notes.length ? ` (${d.notes.join(' / ')})` : ''}
                           </span>
                         ))}
