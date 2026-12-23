@@ -60,7 +60,7 @@ td .contact + .remind { display: block; }
 .footNote { font-size: 12.5px; color: #5E594F; margin-top: 18px; line-height: 1.55; max-width: 80ch; }
 
 /* Phones: each row becomes a small labelled card instead of a wide table. */
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .page { padding: 20px 14px 48px; }
   .title { font-size: 24px; }
   .actions { width: 100%; }
@@ -75,8 +75,30 @@ td .contact + .remind { display: block; }
   .table td::before { content: attr(data-label); position: absolute; left: 0; top: 4px; width: 40%; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: #6F6A60; font-weight: 600; }
 }
 
+/* Paper: always the table layout, plain ink, no buttons or reminder links. */
 @media print {
-  .actions, .link, .remind { display: none; }
+  .actions, .link, .remind, td .contact + .remind { display: none !important; }
   .page { padding: 0; max-width: none; }
-  .night { break-inside: avoid; }
+  .title { font-size: 22px; }
+  .tiles { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .tile { padding: 8px 10px; gap: 3px; background: #FFF; }
+  .tile span { font-size: 9px; letter-spacing: 1px; }
+  .tile strong { font-size: 18px; }
+  .tileAccent { background: #FFF; color: #1C1A17; border-color: #1C1A17; }
+  .tileAccent span { color: #4A463F; }
+  .night { break-inside: avoid; margin-bottom: 10px; }
+  .nightHead { padding: 8px 12px; }
+  .nightTitle { font-size: 15px; }
+  .nightBody { padding: 0 12px 8px; }
+  .listTitle { margin: 10px 0 4px; font-size: 9.5px; }
+  .empty { font-size: 11px; }
+  .when { background: none; color: #1C1A17; border: 1px solid #1C1A17; }
+  .table { font-size: 11px; }
+  .table th, .table td { padding: 5px 8px 5px 0; overflow-wrap: break-word; }
+  .table th { font-size: 9px; letter-spacing: 0.8px; }
+  .chip { white-space: nowrap; font-size: 10px; padding: 2px 7px; background: #FFF; }
+  .contact { overflow-wrap: break-word; }
+  a.contact { text-decoration: none; }
+  .ref { font-size: 10px; }
+  .footNote { font-size: 10px; margin-top: 10px; }
 }
