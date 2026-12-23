@@ -11,7 +11,19 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+// The same app answers on two addresses. Sign-in links can only return to the
+// back-office address registered with the sign-in service, so back-office pages
+// opened on the guest address are sent to the back-office address.
+const GUEST_HOST = 'menu.piratebynight.com';
+const BACK_OFFICE_HOST = 'paradisepeak.piratebynight.com';
+
 export async function middleware(request: NextRequest) {
+  const host = (request.headers.get('host') ?? '').toLowerCase().split(':')[0];
+  if (host === GUEST_HOST && request.nextUrl.pathname.startsWith('/dashboard')) {
+    const target = new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, `https://${BACK_OFFICE_HOST}`);
+    return NextResponse.redirect(target, 307);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, anon, {
