@@ -38,10 +38,11 @@ function nightLabel(n: UpcomingNight): string {
 
 function formatChip(n: UpcomingNight): { text: string; tone: string } | null {
   if (n.kind === 'closed') return null;
+  if (!n.bookingOpen && n.covers === 0) return { text: 'No dinner booked', tone: styles.toneNeutral };
   if (!n.menuPublished) return { text: 'Menu not published', tone: styles.toneWarn };
   if (n.isPizzaNight) return { text: 'Delivered from Sandy\u2019s Orange', tone: styles.toneNeutral };
   if (n.format === 'onsite') return { text: 'Served on site', tone: styles.toneGood };
-  if (n.format === 'delivered') return { text: `Delivered · under ${n.minCovers} covers`, tone: styles.toneWarn };
+  if (n.format === 'delivered') return { text: n.covers < n.minCovers ? `Delivered · under ${n.minCovers} covers` : 'Delivered', tone: styles.toneWarn };
   if (n.covers >= n.minCovers) return { text: `On site · ${n.minCovers}-cover minimum reached`, tone: styles.toneGood };
   if (n.covers === 0) return { text: `Needs ${n.minCovers} covers to serve on site`, tone: styles.toneNeutral };
   const short = n.minCovers - n.covers;
@@ -55,14 +56,15 @@ function reminderHref(g: UpcomingGuest, date: string): string | null {
   const day = formatServiceDate(date, fr ? 'fr' : 'en').replace(/ \d{4}$/, '');
   const name = g.guest_name ? ` ${g.guest_name}` : '';
   const subject = fr ? `Dîner à The Paradise Peak · ${day}` : `Dinner at The Paradise Peak · ${day}`;
-  const body = fr
+  const lines = fr
     ? (g.reason === 'awaiting_card'
-      ? `Bonjour${name},\n\nVotre choix pour le dîner du ${day} est bien noté, mais la réservation n'est pas encore confirmée : il reste à enregistrer votre carte depuis votre lien personnel (reçu par e-mail lors de votre inscription).\n\nLes réservations ferment à 10h00 le jour du dîner.\n\nBien cordialement,\nThe Paradise Peak`
-      : `Bonjour${name},\n\nUn petit rappel : le dîner est proposé à The Paradise Peak le ${day} et nous n'avons pas encore votre réservation.\n\nPour réserver, ouvrez votre lien personnel (reçu par e-mail lors de votre inscription) ou scannez le QR code du dîner sur la propriété. Les réservations ferment à 10h00 le jour du dîner.\n\nBien cordialement,\nThe Paradise Peak`)
+      ? [`Bonjour${name},`, '', `Votre demande pour le dîner du ${day} est bien notée, mais la réservation n'est pas encore confirmée : il reste à enregistrer votre carte en utilisant votre lien personnel (reçu par e-mail lors de votre inscription).`, '', 'Les réservations ferment à 10 h (heure locale) le jour du dîner.', '', 'Bien cordialement,', 'The Paradise Peak']
+      : [`Bonjour${name},`, '', `Un petit rappel : le dîner est proposé à The Paradise Peak le ${day} et nous n'avons pas encore votre réservation.`, '', 'Pour réserver, utilisez votre lien personnel (reçu par e-mail lors de votre inscription) ou scannez le QR code du dîner sur la propriété. Les réservations ferment à 10 h (heure locale) le jour du dîner.', '', 'Bien cordialement,', 'The Paradise Peak'])
     : (g.reason === 'awaiting_card'
-      ? `Hello${name},\n\nYour dinner choices for ${day} are noted, but the booking is not confirmed yet: please save your card from your personal dinner link (in the email you received when you registered).\n\nBookings close at 10:00 on the day of the dinner.\n\nKind regards,\nThe Paradise Peak`
-      : `Hello${name},\n\nA quick reminder that dinner is available at The Paradise Peak on ${day}, and we do not have your booking yet.\n\nTo book, open your personal dinner link (in the email you received when you registered) or scan the dinner QR code at the property. Bookings close at 10:00 on the day of the dinner.\n\nKind regards,\nThe Paradise Peak`);
-  return `mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      ? [`Hello${name},`, '', `Your dinner request for ${day} is noted, but the booking is not confirmed yet: please save your card using your personal dinner link (in the email you received when you registered).`, '', 'Bookings close at 10:00 local time on the day of the dinner.', '', 'Kind regards,', 'The Paradise Peak']
+      : [`Hello${name},`, '', `A quick reminder that dinner is available at The Paradise Peak on ${day}, and we do not have your booking yet.`, '', 'To book, use your personal dinner link (in the email you received when you registered) or scan the dinner QR code at the property. Bookings close at 10:00 local time on the day of the dinner.', '', 'Kind regards,', 'The Paradise Peak']);
+  const to = encodeURIComponent(g.email).replace(/%40/g, '@');
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\r\n'))}`;
 }
 
 function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string; showContacts: boolean }) {
@@ -89,7 +91,7 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
             {chip && <span className={`${styles.chip} ${chip.tone}`}>{chip.text}</span>}
             <span className={styles.figure}><strong>{n.covers}</strong> cover{n.covers === 1 ? '' : 's'}</span>
             <span className={styles.figure}><strong>{eur(n.sales_cents)}</strong></span>
-            <a className={styles.link} href={`/dashboard/tonight?date=${n.date}`}>Open this night</a>
+            <a className={styles.link} href={`/dashboard/tonight?date=${n.date}`} aria-label={`Open ${formatServiceDate(n.date).replace(/ \d{4}$/, '')}`}>Open this night</a>
           </div>
         )}
       </header>
@@ -98,7 +100,7 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
         <div className={styles.nightBody}>
           <h3 className={styles.listTitle}>Booked <span className={styles.count}>{n.bookings.length}</span></h3>
           {n.bookings.length === 0 ? (
-            <p className={styles.empty}>No bookings yet.</p>
+            <p className={styles.empty}>{n.bookingOpen ? 'No bookings yet.' : 'No bookings.'}</p>
           ) : (
             <table className={styles.table}>
               <thead>
@@ -119,7 +121,11 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
                     <td data-label="Order">
                       {b.chefs_choice ? 'Chef\u2019s choice'
                         : b.dishes.length === 0 ? (n.kind === 'buffet' ? 'Buffet' : '—')
-                        : b.dishes.map((d) => `${d.qty} × ${d.name}`).join(', ')}
+                        : b.dishes.map((d) => (
+                          <span key={d.name} className={styles.dish}>
+                            {d.qty} × {d.name}{d.notes.length ? ` (${d.notes.join(' / ')})` : ''}
+                          </span>
+                        ))}
                       {b.notes && <span className={styles.noteLine}>Note: {b.notes}</span>}
                     </td>
                     <td data-label="Total" className={styles.num}>{eur(b.total_cents)}</td>
@@ -147,7 +153,7 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
             <p className={styles.empty}>
               {n.bookings.length + n.notDining.length > 0
                 ? 'Every registered guest staying this night has answered.'
-                : 'No registered guest is staying this night yet.'}
+                : n.bookingOpen ? 'No registered guest is staying this night yet.' : 'No registered guest was staying this night.'}
             </p>
           ) : (
             <table className={styles.table}>
@@ -168,7 +174,7 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
                       <td data-label="Stay">{shortDate(g.check_in)} to {shortDate(g.check_out)}</td>
                       <td data-label="Status">
                         <span className={`${styles.chip} ${g.reason === 'awaiting_card' ? styles.toneWarn : styles.toneNeutral}`}>
-                          {g.reason === 'awaiting_card' ? 'Chose dishes, card not saved' : 'Not booked'}
+                          {g.reason === 'awaiting_card' ? 'Awaiting card' : 'Not booked'}
                         </span>
                       </td>
                       {showContacts && (
@@ -177,7 +183,7 @@ function NightCard({ n, today, showContacts }: { n: UpcomingNight; today: string
                             {g.email ? (
                               <>
                                 <span className={styles.contact}>{g.email}</span>
-                                {href && <a className={styles.remind} href={href}>Write reminder</a>}
+                                {href && <a className={styles.remind} href={href} aria-label={`Write reminder to ${g.guest_name ?? g.email}`}>Write reminder</a>}
                               </>
                             ) : '—'}
                           </td>
@@ -209,7 +215,6 @@ export function UpcomingView({ data, today, basePath }: { data: Upcoming; today:
   const count = data.nights.length;
   const isCurrent = data.from === today;
   const tomorrow = data.nights.find((n) => n.date === addDays(today, 1) && n.kind !== 'closed');
-  const remindAll = data.nights.filter((n) => n.bookingOpen).reduce((s, n) => s + n.toRemind.length, 0);
 
   return (
     <main className={styles.page}>
@@ -237,7 +242,7 @@ export function UpcomingView({ data, today, basePath }: { data: Upcoming; today:
           {tomorrow ? (
             <><span>Not booked for tomorrow</span><strong>{tomorrow.toRemind.length}</strong></>
           ) : (
-            <><span>Guest nights not booked</span><strong>{remindAll}</strong></>
+            <><span>Nights with bookings</span><strong>{data.totals.nightsWithBookings}</strong></>
           )}
         </div>
       </section>

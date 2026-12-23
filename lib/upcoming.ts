@@ -20,7 +20,7 @@ function admin() {
 
 export const UPCOMING_NIGHTS = 14;
 
-export interface UpcomingDish { name: string; qty: number }
+export interface UpcomingDish { name: string; qty: number; notes: string[] }
 
 export interface UpcomingBooking {
   order_id: string;
@@ -119,7 +119,7 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
   const guestCols = 'id, guest_name, room_number, party_size, check_in, check_out, language, dietary_flags, allergy_notes'
     + (opts.showContacts ? ', email, phone, whatsapp_number' : '');
 
-  const [orders, guests, skipsRes, menusRes, nightsRes] = await Promise.all([
+  const [orders, guests, skips, menusRes, nightsRes] = await Promise.all([
     fetchAll<any>((a, b) => sb.from('orders')
       .select('id, order_ref, service_date, room_number, guest_id, cover_count, status, entry_channel, notes, total_cents, payment_status')
       .gte('service_date', from).lt('service_date', end)
@@ -129,11 +129,13 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
       .select(guestCols)
       .lt('check_in', end).gt('check_out', from)
       .order('id').range(a, b)),
-    sb.from('guest_night_skips').select('guest_id, service_date').gte('service_date', from).lt('service_date', end),
+    fetchAll<any>((a, b) => sb.from('guest_night_skips')
+      .select('guest_id, service_date')
+      .gte('service_date', from).lt('service_date', end)
+      .order('service_date').order('guest_id').range(a, b)),
     sb.from('menus').select('service_date, title').eq('is_published', true).gte('service_date', from).lt('service_date', end),
     sb.from('service_nights').select('service_date, service_format').gte('service_date', from).lt('service_date', end),
   ]);
-  if (skipsRes.error) throw skipsRes.error;
   if (menusRes.error) throw menusRes.error;
   if (nightsRes.error) throw nightsRes.error;
 
@@ -148,25 +150,27 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
   }
 
   // Dishes per order (buffet bookings have none).
-  const dishesByOrder = new Map<string, Map<string, { name: string; qty: number; course: string }>>();
+  const dishesByOrder = new Map<string, Map<string, { name: string; qty: number; course: string; notes: string[] }>>();
   for (const ids of chunk(orders.map((o) => o.id as string), 100)) {
     const items = await fetchAll<any>((a, b) => sb.from('order_items')
-      .select('id, order_id, course, quantity, menu_items(name)')
+      .select('id, order_id, course, quantity, seat, guest_note, menu_items(name)')
       .in('order_id', ids)
-      .order('id').range(a, b));
+      .order('order_id').order('seat').order('id').range(a, b));
     for (const it of items) {
       const mi = Array.isArray(it.menu_items) ? it.menu_items[0] : it.menu_items;
       const name: string = mi?.name ?? 'Dish';
       const key = `${it.course}|${name}`;
       let perOrder = dishesByOrder.get(it.order_id);
       if (!perOrder) { perOrder = new Map(); dishesByOrder.set(it.order_id, perOrder); }
-      const cur = perOrder.get(key);
-      if (cur) cur.qty += it.quantity ?? 1;
-      else perOrder.set(key, { name, qty: it.quantity ?? 1, course: it.course });
+      let cur = perOrder.get(key);
+      if (!cur) { cur = { name, qty: 0, course: it.course, notes: [] }; perOrder.set(key, cur); }
+      cur.qty += it.quantity ?? 1;
+      const note = typeof it.guest_note === 'string' ? it.guest_note.trim() : '';
+      if (note) cur.notes.push(note);
     }
   }
 
-  const skipKeys = new Set(((skipsRes.data ?? []) as any[]).map((s) => `${s.guest_id}|${s.service_date}`));
+  const skipKeys = new Set(skips.map((s) => `${s.guest_id}|${s.service_date}`));
   const menuByDate = new Map<string, string>(((menusRes.data ?? []) as any[]).map((m) => [m.service_date, m.title ?? '']));
   const formatByDate = new Map<string, string | null>(((nightsRes.data ?? []) as any[]).map((n) => [n.service_date, n.service_format]));
 
@@ -182,12 +186,12 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
       const g = o.guest_id ? guestById.get(o.guest_id) : null;
       const dishes = [...(dishesByOrder.get(o.id)?.values() ?? [])]
         .sort((a, b) => (COURSE_ORDER[a.course] ?? 9) - (COURSE_ORDER[b.course] ?? 9) || a.name.localeCompare(b.name))
-        .map(({ name, qty }) => ({ name, qty }));
+        .map(({ name, qty, notes }) => ({ name, qty, notes }));
       return {
         order_id: o.id,
         order_ref: o.order_ref ?? null,
         guest_name: g?.guest_name ?? null,
-        room: realRoom(o.room_number, o.guest_id),
+        room: realRoom(o.room_number, o.guest_id) ?? realRoom(g?.room_number, g?.id),
         covers: o.cover_count ?? 0,
         total_cents: o.total_cents ?? 0,
         payment_status: o.payment_status ?? null,
@@ -199,18 +203,23 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
       };
     }).sort((a, b) => (a.guest_name ?? a.room ?? '').localeCompare(b.guest_name ?? b.room ?? ''));
 
-    // Who is covered by a confirmed booking: by guest, or by room for bookings entered without a guest.
+    // Who is covered. A room holds one booking per night, so a second registration for the
+    // same room is covered by the first one's booking (or its pending choice) and is not reminded.
+    // 'TBA' is a placeholder shared by several guests, never a room match.
+    const roomKey = (r: string | null | undefined) => (r && r !== 'TBA' ? r : null);
     const bookedGuestIds = new Set(confirmed.map((o) => o.guest_id).filter(Boolean));
-    const bookedRoomsNoGuest = new Set(confirmed.filter((o) => !o.guest_id).map((o) => o.room_number));
+    const bookedRooms = new Set(confirmed.map((o) => roomKey(o.room_number)).filter(Boolean));
     const draftGuestIds = new Set(openDrafts.map((o) => o.guest_id).filter(Boolean));
+    const draftRooms = new Set(openDrafts.map((o) => roomKey(o.room_number)).filter(Boolean));
 
     const inHouse = guests.filter((g) => g.check_in <= date && date < g.check_out);
     const toRemind: UpcomingGuest[] = [];
     const notDining: UpcomingNight['notDining'] = [];
     if (kind !== 'closed') {
       for (const g of inHouse) {
-        if (bookedGuestIds.has(g.id) || bookedRoomsNoGuest.has(g.room_number)) continue;
+        if (bookedGuestIds.has(g.id) || bookedRooms.has(roomKey(g.room_number))) continue;
         const awaitingCard = draftGuestIds.has(g.id);
+        if (!awaitingCard && draftRooms.has(roomKey(g.room_number))) continue;
         if (!awaitingCard && skipKeys.has(`${g.id}|${date}`)) {
           notDining.push({ guest_name: g.guest_name ?? null, room: realRoom(g.room_number, g.id) });
           continue;
