@@ -1,0 +1,81 @@
+/* Upcoming bookings — same paper / ink / brass palette as the statement page. */
+
+.page { max-width: 1120px; margin: 0 auto; padding: 32px 28px 60px; color: #1C1A17; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+.eyebrow { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #8A6327; margin: 0 0 6px; font-weight: 600; }
+.title { font-family: Georgia, serif; font-size: 28px; font-weight: 400; margin: 0 0 4px; }
+.sub { margin: 0; font-size: 14px; color: #5E594F; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn, .btnGhost { padding: 10px 16px; border-radius: 4px; font-size: 12.5px; letter-spacing: 1px; text-transform: uppercase; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.btn { background: #1C1A17; color: #F4EFE4; }
+.btnGhost { border: 1px solid #CBBFA9; color: #1C1A17; background: #FFF; }
+.btn:hover { background: #33302A; }
+.btnGhost:hover { border-color: #8A6327; }
+.btn:focus-visible, .btnGhost:focus-visible, .link:focus-visible, .remind:focus-visible, .contact:focus-visible { outline: 2px solid #8A6327; outline-offset: 2px; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 28px; }
+.tile { background: #FBF8F1; border: 1px solid #E2D9C6; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.tile span { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #6F6A60; font-weight: 600; }
+.tile strong { font-family: Georgia, serif; font-size: 24px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tileAccent { background: #1C1A17; border-color: #1C1A17; color: #F4EFE4; }
+.tileAccent span { color: #E2C285; }
+
+.night { background: #FFF; border: 1px solid #E2D9C6; border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+.nightClosed { background: transparent; border-style: dashed; }
+.nightHead { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding: 14px 18px; background: #FBF8F1; border-bottom: 1px solid #EFE9DC; }
+.nightClosed .nightHead { background: transparent; border-bottom: 0; }
+.nightTitle { font-family: Georgia, serif; font-size: 19px; font-weight: 400; margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.when { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; background: #1C1A17; color: #F4EFE4; padding: 3px 8px; border-radius: 3px; }
+.nightSub { margin: 3px 0 0; font-size: 13px; color: #5E594F; }
+.nightFigures { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; font-size: 14px; }
+.figure strong { font-variant-numeric: tabular-nums; }
+.link { color: #7A2F25; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+.nightBody { padding: 4px 18px 16px; }
+.listTitle { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: #5E594F; font-weight: 700; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+.count { background: #EFE9DC; color: #1C1A17; border-radius: 999px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.empty { margin: 0; font-size: 13.5px; color: #6F6A60; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th, .table td { padding: 8px 10px 8px 0; border-bottom: 1px solid #EFE9DC; text-align: left; vertical-align: top; }
+.table th { font-size: 10.5px; letter-spacing: 1.2px; text-transform: uppercase; color: #6F6A60; font-weight: 600; white-space: nowrap; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.guest { font-weight: 600; display: block; }
+.ref { display: block; font-size: 11.5px; color: #6F6A60; font-variant-numeric: tabular-nums; }
+.noteLine { display: block; font-size: 12.5px; color: #5E594F; margin-top: 2px; }
+.contact { color: #1C1A17; word-break: break-word; }
+a.contact { text-decoration: underline; text-underline-offset: 3px; }
+.remind { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: #7A2F25; text-decoration: underline; text-underline-offset: 3px; }
+td .contact + .remind { display: block; }
+.notDining { margin: 14px 0 0; font-size: 13px; color: #5E594F; }
+
+.chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.toneGood { background: #E8F0E4; color: #2F5A18; border-color: #C6DDBB; }
+.toneWarn { background: #FBF1DC; color: #75511A; border-color: #E9D294; }
+.toneCrit { background: #F7DFE9; color: #7C1E5A; border-color: #E7A4C6; }
+.toneNeutral { background: #EFEBE2; color: #4A463F; border-color: #D9D0BD; }
+
+.footNote { font-size: 12.5px; color: #5E594F; margin-top: 18px; line-height: 1.55; max-width: 80ch; }
+
+/* Phones: each row becomes a small labelled card instead of a wide table. */
+@media (max-width: 760px) {
+  .page { padding: 20px 14px 48px; }
+  .title { font-size: 24px; }
+  .actions { width: 100%; }
+  .btn, .btnGhost { padding: 10px 12px; }
+  .nightHead { padding: 12px 14px; }
+  .nightBody { padding: 2px 14px 14px; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table tr { padding: 8px 0; border-bottom: 1px solid #EFE9DC; }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table td { border: 0; padding: 3px 0 3px 42%; position: relative; text-align: left !important; min-height: 22px; white-space: normal; }
+  .table td::before { content: attr(data-label); position: absolute; left: 0; top: 4px; width: 40%; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: #6F6A60; font-weight: 600; }
+}
+
+@media print {
+  .actions, .link, .remind { display: none; }
+  .page { padding: 0; max-width: none; }
+  .night { break-inside: avoid; }
+}

@@ -55,7 +55,9 @@ export function HeaderRail({
           {serviceLabel(summary.serviceType)}
           {summary.menu ? ` · ${summary.menu.title}` : ''}
         </p>
-        {!kiosk && <nav style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem', fontSize: '0.85rem' }}>
+        {!kiosk && <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 0.75rem', marginTop: '0.5rem', fontSize: '0.85rem' }}>
+          <a href="/dashboard/upcoming" style={{ color: '#E2C285', textDecoration: 'none', fontWeight: 600 }}>Upcoming bookings</a>
+          <span style={{ color: '#D4C8AF' }}>·</span>
           <a href="/dashboard/publish" style={{ color: '#8B3A2E', textDecoration: 'none' }}>Publish menu</a>
           <span style={{ color: '#D4C8AF' }}>·</span>
           <a href="/dashboard/qr" style={{ color: '#8B3A2E', textDecoration: 'none' }}>Issue guest QR</a>
