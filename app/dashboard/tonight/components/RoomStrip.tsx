@@ -1,6 +1,7 @@
 'use client';
 
 import type { RoomRow, RoomStatus } from '@/lib/dashboard';
+import { plateLine } from '@/lib/plates';
 import type { ServiceType } from '@/lib/types';
 import styles from '../dashboard.module.css';
 
@@ -60,7 +61,7 @@ export function RoomStrip({ rooms, serviceType }: { rooms: RoomRow[]; serviceTyp
                   <p className={styles.roomNumber}>{r.room}</p>
                 </div>
                 <span className={`${styles.chip} ${STATUS_TONE[r.status]}`}>
-                  {STATUS_LABEL[r.status]}
+                  {r.late && r.status === 'pending' ? 'Awaiting payment' : STATUS_LABEL[r.status]}
                 </span>
               </header>
 
@@ -76,7 +77,16 @@ export function RoomStrip({ rooms, serviceType }: { rooms: RoomRow[]; serviceTyp
                 </ul>
               )}
 
-              {r.courses.length > 0 ? (
+              {r.plates.length > 0 ? (
+                <ul className={styles.roomCourses}>
+                  {r.plates.map((p) => (
+                    <li key={p.seat} className={styles.roomCourse}>
+                      <span className={styles.roomCourseType}>Guest {p.seat}</span>
+                      <span className={styles.roomCourseDish}>{plateLine(p)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : r.courses.length > 0 ? (
                 <ul className={styles.roomCourses}>
                   {r.courses.map((c, i) => (
                     <li key={i} className={styles.roomCourse}>
@@ -101,7 +111,7 @@ export function RoomStrip({ rooms, serviceType }: { rooms: RoomRow[]; serviceTyp
               )}
 
               {r.status === 'pending' && (
-                <p className={styles.roomNoteMuted}>Not confirmed: the guest has not added a card yet. Do not prepare.</p>
+                <p className={styles.roomNoteMuted}>{r.late ? 'Late booking, not paid yet. Do not prepare.' : 'Not confirmed: the guest has not added a card yet. Do not prepare.'}</p>
               )}
               {PAY_LABEL[r.payment_status ?? ''] && r.status !== 'pending' && (
                 <p className={styles.roomNote}>

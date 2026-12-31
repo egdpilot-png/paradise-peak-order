@@ -1,6 +1,8 @@
 // Stay overview: one row per night of the stay, with menu, price, booking
 // state and the action the guest can take right now.
 
+import { payUrl } from '@/lib/links';
+import { loadReviewable } from '@/lib/reviews';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { verifyToken } from '@/lib/token';
@@ -8,7 +10,7 @@ import { loadGuestById, loadMenusBetween, loadOrdersForRoomBetween, loadSkippedN
 import { NotDiningButton } from './NotDiningButton';
 import { CardButton } from './CardButton';
 import { hasUsableCard, stripeEnabled } from '@/lib/stripe';
-import {
+import { isLateBookingOpen,
   addDays, datesBetween, formatEuro, isPizzaNight, nightKind, shortDate, todayInMarigot, windowState,
   BUFFET_PRICE_CENTS, MIN_COVERS_ONSITE,
 } from '@/lib/time';
@@ -40,6 +42,10 @@ export default async function StayPage({ params, searchParams }: Props) {
   ]);
   const menuByDate = new Map(menus.map((m) => [m.service_date, m]));
   const orderByDate = new Map(orders.map((o) => [o.service_date, o]));
+
+  const pastDinners = await loadReviewable(guest.id);
+  // A same-day booking added by the property waits for payment until 14:00.
+  const lateDraft = orders.find((o) => o.status === 'draft' && o.entry_channel === 'staff_tablet' && isLateBookingOpen(o.service_date)) ?? null;
 
   const paymentsOn = stripeEnabled();
   const hasCard = hasUsableCard(guest);
@@ -171,12 +177,17 @@ export default async function StayPage({ params, searchParams }: Props) {
 
             let status: string;
             let statusClass = styles.nightStatus;
-            let action: { label: string; solid: boolean } | null = null;
+            let action: { label: string; solid: boolean; href?: string } | null = null;
             const isSkipped = skipped.has(date);
             const canSkip = !order && state === 'open' && date >= today;
 
             if (!order && isSkipped) {
               status = t('No dinner this night — nothing is booked or charged.', 'Pas de dîner ce soir-là — rien n\u2019est réservé ni facturé.');
+            } else if (order && order === lateDraft) {
+              status = `${t('Waiting for payment before 14:00', 'En attente de paiement avant 14 h')} · ${order.cover_count} ${t('covers', 'couverts')} · ${formatEuro(order.total_cents ?? 0, lang)}`;
+              action = { label: t('Pay now', 'Payer'), solid: true, href: payUrl(order.id, date) };
+            } else if (order && order.status === 'draft' && order.entry_channel === 'staff_tablet') {
+              status = t('Not booked: not paid before 14:00.', 'Non réservé : non payé avant 14 h.');
             } else if (order && order.status === 'draft') {
               // Dishes chosen, card still missing: not a booking yet.
               status = canEdit
@@ -213,7 +224,7 @@ export default async function StayPage({ params, searchParams }: Props) {
                 ) : action ? (
                   <span className={styles.nightActions}>
                     {canSkip && <NotDiningButton token={token} date={date} skipped={false} lang={lang} />}
-                    <Link href={href} className={`${styles.pill} ${action.solid ? styles.pillSolid : ''}`}>{action.label}</Link>
+                    <Link href={action.href ?? href} className={`${styles.pill} ${action.solid ? styles.pillSolid : ''}`}>{action.label}</Link>
                   </span>
                 ) : <span />}
                 <span className={statusClass}>{status}</span>
@@ -221,6 +232,20 @@ export default async function StayPage({ params, searchParams }: Props) {
             );
           })}
         </div>
+
+        {pastDinners.length > 0 && (
+          <>
+            <h2 className={styles.courseTitle} style={{ marginTop: 32 }}>{t('Your past dinners', 'Vos dîners passés')}</h2>
+            <div className={styles.nights}>
+              {pastDinners.map((d) => (
+                <div key={d.url} className={styles.night}>
+                  <div className={styles.nightDate}>{shortDate(d.date, lang)}</div>
+                  <Link href={d.url} className={`${styles.pill} ${d.done ? '' : styles.pillSolid}`}>{d.done ? t('Change my review', 'Modifier mon avis') : t('Leave a review', 'Donner mon avis')}</Link>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         {confirmedOrders.length > 0 && (
           <div className={styles.totalRow}>

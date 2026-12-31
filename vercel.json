@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/charge", "schedule": "0 14 * * *" },
-    { "path": "/api/cron/charge?backup=1", "schedule": "0 15 * * *" }
+    { "path": "/api/cron/charge?backup=1", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/charge?reconcile=1", "schedule": "35 18 * * *" }
   ]
 }

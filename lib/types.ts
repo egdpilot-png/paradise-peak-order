@@ -55,6 +55,7 @@ export interface Menu {
 }
 
 export interface Guest {
+  source?: string | null;
   id: string;
   room_number: string;
   guest_name: string;
@@ -100,6 +101,9 @@ export interface Order {
   payment_error?: string | null;
   stripe_payment_intent_id?: string | null;
   charged_at?: string | null;
+  entry_channel?: 'guest_qr' | 'staff_tablet' | 'whatsapp' | 'chef_choice';
+  stripe_checkout_session_id?: string | null;
+  review_requested_at?: string | null;
   items: OrderItem[];
 }
 

@@ -6,7 +6,7 @@ import styles from '../dashboard.module.css';
 const WINDOW_LABEL: Record<TonightSummary['windowState'], string> = {
   not_yet_open: 'Menu open for booking · closes at 10:00 on the day',
   open: 'Ordering open · closes at 10:00',
-  late: 'Late window · kitchen prepping',
+  late: 'Late bookings by the property until 14:00',
   past_hard_lock: 'Hard-locked · chef\'s choice for missing',
   past_service: 'Service complete',
 };
@@ -40,11 +40,14 @@ export function HeaderRail({
   userName,
   lastPing,
   kiosk = false,
+  canProperty = false,
 }: {
   summary: TonightSummary;
   userName: string;
   lastPing: Date | null;
   kiosk?: boolean;
+  /** Office and property management: may add late bookings. */
+  canProperty?: boolean;
 }) {
   return (
     <header className={styles.headerRail}>
@@ -57,12 +60,16 @@ export function HeaderRail({
         </p>
         {!kiosk && <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 0.75rem', marginTop: '0.5rem', fontSize: '0.85rem' }}>
           <a href="/dashboard/upcoming" style={{ color: '#E2C285', textDecoration: 'none', fontWeight: 600 }}>Upcoming bookings</a>
+          {canProperty && <><span style={{ color: '#D4C8AF' }}>·</span>
+          <a href="/dashboard/late" style={{ color: '#E2C285', textDecoration: 'none', fontWeight: 600 }}>Late booking</a></>}
           <span style={{ color: '#D4C8AF' }}>·</span>
-          <a href="/dashboard/publish" style={{ color: '#8B3A2E', textDecoration: 'none' }}>Publish menu</a>
+          <a href="/dashboard/reviews" style={{ color: '#E2C285', textDecoration: 'none', fontWeight: 600 }}>Guest reviews</a>
           <span style={{ color: '#D4C8AF' }}>·</span>
-          <a href="/dashboard/qr" style={{ color: '#8B3A2E', textDecoration: 'none' }}>Issue guest QR</a>
+          <a href="/dashboard/publish" style={{ color: '#E2C285', textDecoration: 'none' }}>Publish menu</a>
           <span style={{ color: '#D4C8AF' }}>·</span>
-          <a href="/dashboard/statement" style={{ color: '#8B3A2E', textDecoration: 'none' }}>Monthly statement</a>
+          <a href="/dashboard/qr" style={{ color: '#E2C285', textDecoration: 'none' }}>Issue guest QR</a>
+          <span style={{ color: '#D4C8AF' }}>·</span>
+          <a href="/dashboard/statement" style={{ color: '#E2C285', textDecoration: 'none' }}>Monthly statement</a>
         </nav>}
       </div>
       <div className={styles.headerRight}>

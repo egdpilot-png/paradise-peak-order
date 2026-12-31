@@ -9,6 +9,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import 'server-only';
+import { groupPlates, plateLine } from './plates';
 import {
   MIN_COVERS_ONSITE, addDays, datesBetween, isOrderingOpen, isPizzaNight, nightKind,
   type NightKind,
@@ -32,6 +33,8 @@ export interface UpcomingBooking {
   payment_status: string | null;
   chefs_choice: boolean;
   dishes: UpcomingDish[];
+  /** One line per guest: starter, main + side, dessert. */
+  plates: string[];
   notes: string | null;
   dietary_flags: string[];
   allergy_notes: string | null;
@@ -150,12 +153,14 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
   }
 
   // Dishes per order (buffet bookings have none).
+  const platesByOrder = new Map<string, string[]>();
   const dishesByOrder = new Map<string, Map<string, { name: string; qty: number; course: string; notes: string[] }>>();
   for (const ids of chunk(orders.map((o) => o.id as string), 100)) {
     const items = await fetchAll<any>((a, b) => sb.from('order_items')
       .select('id, order_id, course, quantity, seat, guest_note, menu_items(name)')
       .in('order_id', ids)
       .order('order_id').order('seat').order('id').range(a, b));
+    for (const id of ids) platesByOrder.set(id, groupPlates(items.filter((it) => it.order_id === id)).map((p) => `Guest ${p.seat}: ${plateLine(p)}`));
     for (const it of items) {
       const mi = Array.isArray(it.menu_items) ? it.menu_items[0] : it.menu_items;
       const name: string = mi?.name ?? 'Dish';
@@ -197,6 +202,7 @@ export async function loadUpcoming(from: string, opts: { nights?: number; showCo
         payment_status: o.payment_status ?? null,
         chefs_choice: o.entry_channel === 'chef_choice',
         dishes,
+        plates: platesByOrder.get(o.id) ?? [],
         notes: o.notes ?? null,
         dietary_flags: (g?.dietary_flags ?? []) as string[],
         allergy_notes: g?.allergy_notes ?? null,

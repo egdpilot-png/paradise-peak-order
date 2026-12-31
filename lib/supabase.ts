@@ -6,6 +6,7 @@
 // server components). Never import it into a client component.
 
 import { createClient } from '@supabase/supabase-js';
+import { billedCents } from './choices';
 import type { Menu, MenuItem, Order, OrderItem, Guest } from './types';
 
 // Lazy client factories — we do NOT create clients at module import time so
@@ -204,8 +205,8 @@ export async function computeOrderTotal(menuId: string, covers: number, menuItem
   if (menuItemIds.length === 0) return 0;
   // menuItemIds may repeat (two guests choosing the same dish): price each occurrence.
   const unique = Array.from(new Set(menuItemIds));
-  const { data: items } = await svc.from('menu_items').select('id, price_cents').in('id', unique);
-  const price = new Map((items ?? []).map((it: any) => [it.id, it.price_cents ?? 0]));
+  const { data: items } = await svc.from('menu_items').select('id, course, price_cents').in('id', unique);
+  const price = new Map((items ?? []).map((it: any) => [it.id, billedCents(it)]));
   return menuItemIds.reduce((acc, id) => acc + (price.get(id) ?? 0), 0);
 }
 

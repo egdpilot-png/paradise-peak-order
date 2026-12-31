@@ -12,7 +12,7 @@ import type { Guest, Order, OrderItem } from './types';
 
 const ACTIVE = ['submitted', 'locked', 'served'];
 
-async function withItems(orders: any[]): Promise<Order[]> {
+export async function withItems(orders: any[]): Promise<Order[]> {
   if (!orders.length) return [];
   const { data: items } = await sbService().from('order_items').select('*').in('order_id', orders.map((o) => o.id));
   return orders.map((o) => ({ ...o, items: ((items ?? []) as any[]).filter((i) => i.order_id === o.id) as OrderItem[] })) as Order[];
@@ -83,11 +83,13 @@ export async function applySavedCard(guestId: string, card: SavedCard, stayUrl: 
 /**
  * Charge one order. `from` lists the payment states this call may start from;
  * the state is claimed atomically so two runs can never charge the same night.
+ * `late`: a same-day booking still waiting for payment. It becomes a real
+ * booking only when the charge succeeds, and the caller sends the emails.
  */
-export async function chargeOne(orderId: string, from: string[], knownGuest?: Guest | null): Promise<ChargeRunLine | null> {
+export async function chargeOne(orderId: string, from: string[], knownGuest?: Guest | null, opts: { late?: boolean } = {}): Promise<ChargeRunLine | null> {
   const svc = sbService();
   const { data: o } = await svc.from('orders').select('*').eq('id', orderId).maybeSingle();
-  if (!o || !ACTIVE.includes(o.status) || !from.includes(o.payment_status)) return null;
+  if (!o || !(opts.late ? o.status === 'draft' : ACTIVE.includes(o.status)) || !from.includes(o.payment_status)) return null;
 
   const guest = knownGuest ?? (o.guest_id ? await loadGuestById(o.guest_id) : null);
   const line = (result: ChargeRunLine['result'], detail?: string | null): ChargeRunLine => ({
@@ -101,7 +103,7 @@ export async function chargeOne(orderId: string, from: string[], knownGuest?: Gu
 
   if (!guest || !hasUsableCard(guest)) {
     await svc.from('orders').update({ payment_status: 'failed', payment_error: 'No card on file' }).eq('id', o.id).eq('payment_status', o.payment_status);
-    if (guest && stayUrl && o.payment_status !== 'failed') await sendChargeFailedEmail(o, guest, stayUrl);
+    if (!opts.late && guest && stayUrl && o.payment_status !== 'failed') await sendChargeFailedEmail(o, guest, stayUrl);
     return line('no_card');
   }
   if ((o.total_cents ?? 0) <= 0) return null;
@@ -118,15 +120,17 @@ export async function chargeOne(orderId: string, from: string[], knownGuest?: Gu
     await svc.from('orders').update({
       payment_status: 'charged', charged_at: new Date().toISOString(),
       stripe_payment_intent_id: outcome.paymentIntentId, payment_error: null, payment_attempts: attempt,
+      ...(opts.late ? { status: 'submitted', submitted_at: new Date().toISOString() } : {}),
     }).eq('id', o.id);
-    if (stayUrl) await sendChargeReceiptEmail(o, guest, stayUrl);
+    if (stayUrl && !opts.late) await sendChargeReceiptEmail(o, guest, stayUrl);
     return line('charged');
   }
 
   if (outcome.code === 'network') {
     // Outcome unknown: release the claim without using up the attempt number,
     // so the next run repeats the same idempotency key and cannot double charge.
-    await svc.from('orders').update({ payment_status: o.payment_status === 'charging' ? 'card_on_file' : o.payment_status, payment_error: `Retry pending: ${outcome.reason}`.slice(0, 300) }).eq('id', o.id);
+    // A late booking stays claimed: its amount must not be edited until the outcome is known.
+    await svc.from('orders').update({ payment_status: opts.late ? 'charging' : o.payment_status === 'charging' ? 'card_on_file' : o.payment_status, payment_error: `Retry pending: ${outcome.reason}`.slice(0, 300) }).eq('id', o.id);
     return line('failed', 'Stripe unreachable, will retry');
   }
 
@@ -134,7 +138,7 @@ export async function chargeOne(orderId: string, from: string[], knownGuest?: Gu
     payment_status: 'failed', payment_error: outcome.reason.slice(0, 300),
     stripe_payment_intent_id: outcome.paymentIntentId, payment_attempts: attempt,
   }).eq('id', o.id);
-  if (stayUrl) await sendChargeFailedEmail(o, guest, stayUrl);
+  if (stayUrl && !opts.late) await sendChargeFailedEmail(o, guest, stayUrl);
   return line('failed', outcome.code);
 }
 
@@ -185,7 +189,7 @@ export async function chargeDueOrders(date: string, opts: { retryFailed?: boolea
   };
 }
 
-async function stayUrlFor(guest: Guest): Promise<string | null> {
+export async function stayUrlFor(guest: Guest): Promise<string | null> {
   if (!guest.check_out) return null;
   const { issueStayToken } = await import('./token');
   const base = process.env.NEXT_PUBLIC_APP_URL || 'https://menu.piratebynight.com';

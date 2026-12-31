@@ -19,15 +19,20 @@ const COURSES: Array<{ v: CourseType; label: string }> = [
   { v: 'amuse', label: 'Amuse' },
 ];
 
-const COMMON_ALLERGENS = ['fish', 'shellfish', 'dairy', 'gluten', 'egg', 'nuts', 'sesame', 'soy'];
+const COMMON_ALLERGENS = ['fish', 'shellfish', 'dairy', 'gluten', 'egg', 'nuts', 'sesame', 'soy', 'mustard', 'sulphites'];
 const COMMON_TAGS = ['signature', 'veg', 'vegan', 'raw', 'caribbean', 'chilled', 'summer', 'tropical'];
+
+// Guests who declared a diet only see dishes marked as suitable.
+const SUITABLE = [['vegetarian', 'Vegetarian'], ['vegan', 'Vegan'], ['gluten_free', 'Gluten-free'], ['dairy_free', 'Dairy-free']] as const;
 
 export function NewDishForm({ defaultCourse, onCreated, onCancel }: Props) {
   const [name, setName] = useState('');
   const [nameFr, setNameFr] = useState('');
   const [description, setDescription] = useState('');
+  const [descriptionFr, setDescriptionFr] = useState('');
+  const [suitable, setSuitable] = useState<string[]>([]);
   const [course, setCourse] = useState<CourseType>(
-    defaultCourse === 'amuse' || defaultCourse === 'side' ? 'starter' : defaultCourse,
+    defaultCourse === 'amuse' ? 'starter' : defaultCourse,
   );
   const [tags, setTags] = useState<string[]>([]);
   const [allergens, setAllergens] = useState<string[]>([]);
@@ -52,6 +57,8 @@ export function NewDishForm({ defaultCourse, onCreated, onCancel }: Props) {
           name: name.trim(),
           name_fr: nameFr.trim() || null,
           description: description.trim() || null,
+          description_fr: descriptionFr.trim() || null,
+          dietary_ok: suitable.includes('vegan') && !suitable.includes('vegetarian') ? [...suitable, 'vegetarian'] : suitable,
           course,
           tags,
           allergens,
@@ -125,6 +132,18 @@ export function NewDishForm({ defaultCourse, onCreated, onCancel }: Props) {
         />
       </label>
 
+      <label className={styles.newDishField}>
+        <span className={styles.newDishLabel}>Description (FR) · optional</span>
+        <textarea
+          className={styles.newDishTextarea}
+          value={descriptionFr}
+          onChange={(e) => setDescriptionFr(e.target.value)}
+          placeholder="Une ligne lue par le client"
+          rows={2}
+          maxLength={240}
+        />
+      </label>
+
       <div className={styles.newDishField}>
         <span className={styles.newDishLabel}>Course</span>
         <div className={styles.newDishCourseRow}>
@@ -134,6 +153,20 @@ export function NewDishForm({ defaultCourse, onCreated, onCancel }: Props) {
               key={v}
               className={`${styles.newDishCourseBtn} ${course === v ? styles.newDishCourseBtnActive : ''}`}
               onClick={() => setCourse(v)}
+            >{label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.newDishField}>
+        <span className={styles.newDishLabel}>Suitable for · vegetarian and vegan guests only see dishes marked here</span>
+        <div className={styles.newDishChipRow}>
+          {SUITABLE.map(([v, label]) => (
+            <button
+              type="button"
+              key={v}
+              className={`${styles.newDishChip} ${suitable.includes(v) ? styles.newDishChipOn : ''}`}
+              onClick={() => toggle(suitable, setSuitable, v)}
             >{label}</button>
           ))}
         </div>

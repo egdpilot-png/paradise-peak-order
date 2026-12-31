@@ -3,6 +3,7 @@
 
 import type { Metadata } from 'next';
 import { JoinForm } from './JoinForm';
+import { loadPublicReviews } from '@/lib/reviews';
 import { stripeEnabled } from '@/lib/stripe';
 
 export const metadata: Metadata = {
@@ -16,5 +17,5 @@ export default async function JoinPage({ searchParams }: Props) {
   const sp = await searchParams;
   const src = sp.src === 'email' ? 'email' : 'qr';
   const lang = sp.lang === 'fr' ? 'fr' : 'en';
-  return <JoinForm src={src} initialLang={lang} cardRequired={stripeEnabled()} />;
+  return <JoinForm src={src} initialLang={lang} cardRequired={stripeEnabled()} reviews={await loadPublicReviews()} />;
 }

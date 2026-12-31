@@ -6,6 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import 'server-only';
 import { windowOverride, nightKind, isPizzaNight, MIN_COVERS_ONSITE } from '@/lib/time';
+import { groupPlates, plateLine, type Plate, type PlateRow } from './plates';
 import type {
   Guest,
   Menu,
@@ -100,6 +101,10 @@ export interface RoomRow {
   total_cents: number | null;
   payment_status: string | null;
   payment_error: string | null;
+  /** Dishes per guest, so each side is matched to its main. */
+  plates: Plate[];
+  /** Same-day booking added after 10:00. */
+  late: boolean;
 }
 
 // ----------------------------------------------------------------------
@@ -232,11 +237,17 @@ export async function loadRoomRows(date: string): Promise<RoomRow[]> {
   // Payment state lives on the order, not in the view.
   const ids = rows.map((r) => r.order_id).filter(Boolean) as string[];
   if (ids.length) {
-    const { data: pay } = await sb.from('orders').select('id, total_cents, payment_status, payment_error').in('id', ids);
+    const [{ data: pay }, itemsRes] = await Promise.all([
+      sb.from('orders').select('id, total_cents, payment_status, payment_error, entry_channel').in('id', ids),
+      sb.from('order_items').select('order_id, course, seat, quantity, guest_note, menu_items(name)').in('order_id', ids),
+    ]);
+    if (itemsRes.error) throw itemsRes.error;
+    const items = (itemsRes.data ?? []) as unknown as (PlateRow & { order_id: string })[];
     const byId = new Map(((pay ?? []) as any[]).map((o) => [o.id, o]));
     for (const r of rows) {
       const o = r.order_id ? byId.get(r.order_id) : null;
-      if (o) { r.total_cents = o.total_cents; r.payment_status = o.payment_status; r.payment_error = o.payment_error; }
+      if (o) { r.total_cents = o.total_cents; r.payment_status = o.payment_status; r.payment_error = o.payment_error; r.late = o.entry_channel === 'staff_tablet'; }
+      r.plates = groupPlates(items.filter((i) => i.order_id === r.order_id));
     }
   }
   return rows;
@@ -301,7 +312,8 @@ export async function buildWhatsAppDigest(date: string): Promise<string> {
     const dishes = r.courses.map(c => (c.qty && c.qty > 1 ? `${c.qty}× ` : '') + c.dish_name + (c.notes ? ` (${c.notes})` : '')).join(' · ');
     const flags = r.dietary_flags.length ? ` (${r.dietary_flags.join(', ')})` : '';
     lines.push(`*Room ${r.room}* × ${r.cover_count}${flags}`);
-    if (dishes) lines.push(`  ${dishes}`);
+    if (r.plates.length) for (const p of r.plates) lines.push(`  Guest ${p.seat}: ${plateLine(p)}`);
+    else if (dishes) lines.push(`  ${dishes}`);
     if (r.notes) lines.push(`  _Note: ${r.notes}_`);
     lines.push('');
   }
@@ -390,5 +402,7 @@ function mapRoomRow(r: any): RoomRow {
     total_cents: null,
     payment_status: null,
     payment_error: null,
+    plates: [],
+    late: false,
   };
 }

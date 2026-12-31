@@ -28,7 +28,7 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 | Sunday | No dinner service | — |
 
 2.1 Prices are in euros, all taxes included, per adult.
-2.2 On plated nights the menu of the day is published in advance with a price per dish; a guest's bill is the total of the dishes they select for each cover. Side dishes listed on the menu of the day are served with the main course and included in its price. On Saturday each guest chooses a pizza; the bill is the total of the pizzas chosen.
+2.2 On plated nights the menu of the day is published in advance with a price per dish; a guest's bill is the total of the dishes they select for each cover. Each guest chooses one side dish from the menu of the day; it is served with the main course and included in its price. Dessert is optional. On Saturday each guest chooses a pizza; the bill is the total of the pizzas chosen.
 2.3 Drinks are not included unless stated on the menu of the day. **[DECISION: confirm]**
 2.4 Menus and prices may change from week to week; the price shown when the guest confirms a night is the price charged.
 
@@ -39,6 +39,7 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 3.3 Guests may book any available night of their stay, before arrival or during it, as long as the booking is made before 10:00 on the day of the dinner.
 3.4 A valid payment card is saved securely with the guest's first booking (see section 5). No amount is taken at booking. A booking is confirmed only once the card has been saved; a night still without a card at 10:00 on the day of the dinner is not booked.
 3.5 Each booking is confirmed by email, with the chosen night(s), dishes, number of covers and the total.
+3.6 Between 10:00 and 14:00 on the day of the dinner, The Paradise Peak management may still add a booking at the guest's request, where the kitchen can serve it. It is paid in full at once, on the saved card with the guest's agreement or through a secure payment link, and is confirmed only once paid. It cannot be changed or refunded, except under section 8.
 
 ### 4. Changes and cancellations
 
@@ -99,6 +100,7 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 - Monday and Friday: Caribbean buffet, €55 per adult. Tuesday to Thursday: fixed menu, priced per dish. Saturday: pizza night, priced per pizza.
 - Book by scanning the QR or via the link in your confirmation email. Card saved, nothing charged at booking.
 - Change or cancel free of charge until 10:00 on the day. Charged at 10:00; no refund after.
+- After 10:00, ask The Paradise Peak management: a same-day booking may be possible until 14:00, paid at once and final.
 - Fewer than 4 guests dining that night: dinner is delivered and served by the Paradise Peak team; you are told by 10:30.
 - Adults only. Tell us your allergies when you register.
 
@@ -125,7 +127,7 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 | Dimanche | Pas de service | — |
 
 2.1 Les prix sont en euros, toutes taxes comprises, par adulte.
-2.2 Les soirs à l'assiette, le menu du jour est publié à l'avance avec un prix par plat ; la note de l'hôte correspond au total des plats sélectionnés pour chaque couvert. Les accompagnements indiqués au menu du jour sont servis avec le plat et compris dans son prix. Le samedi, chaque convive choisit une pizza ; la note correspond au total des pizzas choisies.
+2.2 Les soirs à l'assiette, le menu du jour est publié à l'avance avec un prix par plat ; la note de l'hôte correspond au total des plats sélectionnés pour chaque couvert. Chaque convive choisit un accompagnement au menu du jour ; il est servi avec le plat et compris dans son prix. Le dessert est facultatif. Le samedi, chaque convive choisit une pizza ; la note correspond au total des pizzas choisies.
 2.3 Les boissons ne sont pas comprises, sauf mention sur le menu du jour. **[DÉCISION : confirmer]**
 2.4 Les menus et les prix peuvent varier d'une semaine à l'autre ; le prix affiché lors de la confirmation d'une soirée est le prix facturé.
 
@@ -136,6 +138,7 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 3.3 L'hôte peut réserver toute soirée disponible de son séjour, avant son arrivée ou pendant, à condition de réserver avant 10 h 00 le jour du dîner.
 3.4 Une carte bancaire valide est enregistrée de façon sécurisée lors de la première réservation (voir article 5). Aucun montant n'est prélevé à la réservation. La réservation n'est confirmée qu'une fois la carte enregistrée ; une soirée toujours sans carte à 10 h 00 le jour du dîner n'est pas réservée.
 3.5 Chaque réservation est confirmée par e-mail, avec la ou les soirées choisies, les plats, le nombre de couverts et le total.
+3.6 Entre 10 h 00 et 14 h 00 le jour du dîner, la direction de The Paradise Peak peut encore ajouter une réservation à la demande de l'hôte, si la cuisine peut l'assurer. Elle est payée immédiatement et en totalité, sur la carte enregistrée avec l'accord de l'hôte ou par un lien de paiement sécurisé, et n'est confirmée qu'une fois payée. Elle ne peut être ni modifiée ni remboursée, sauf dans les cas de l'article 8.
 
 ### 4. Modifications et annulations
 
@@ -196,5 +199,6 @@ Items marked **[DECISION]** need a yes/no or a figure from Eugene, Hugh or Thess
 - Lundi et vendredi : buffet caribéen, 55 € par adulte. Du mardi au jeudi : menu fixe, prix par plat. Samedi : soirée pizza, prix par pizza.
 - Réservez en scannant le QR code ou via le lien de votre e-mail de confirmation. Carte enregistrée, rien n'est prélevé à la réservation.
 - Modification ou annulation gratuite jusqu'à 10 h le jour même. Prélèvement à 10 h ; aucun remboursement ensuite.
+- Après 10 h, adressez-vous à la direction de The Paradise Peak : une réservation le jour même peut être possible jusqu'à 14 h, payée immédiatement et définitive.
 - Moins de 4 convives ce soir-là : le dîner est livré et servi par l'équipe de Paradise Peak ; vous êtes prévenu avant 10 h 30.
 - Réservé aux adultes. Indiquez vos allergies à l'inscription.

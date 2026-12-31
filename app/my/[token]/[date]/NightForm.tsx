@@ -2,11 +2,12 @@
 
 // Booking form for one night. Handles both formats:
 //   buffet → covers only, flat price per adult
-//   plated → each person in the party picks their own starter / main / dessert
+//   plated → each person in the party picks their own starter / main + included side / optional dessert
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Menu, MenuItem, Guest, Course, DietaryFlag, Order } from '@/lib/types';
+import { COURSES, billedCents, itemsByCourse as groupItems, missingCourse } from '@/lib/choices';
+import type { Menu, Guest, Course, Order } from '@/lib/types';
 import { formatServiceDate, formatEuro, isPizzaNight, BUFFET_PRICE_CENTS } from '@/lib/time';
 import styles from '../../guest.module.css';
 
@@ -23,27 +24,6 @@ interface Props {
   hasCard: boolean;
 }
 
-const COURSES: { key: Course; label: string; label_fr: string }[] = [
-  { key: 'starter', label: 'To begin', label_fr: 'Pour commencer' },
-  { key: 'main', label: 'Main course', label_fr: 'Le plat' },
-  { key: 'dessert', label: 'To finish', label_fr: 'Pour finir' },
-];
-
-function itemBlockedByGuest(item: MenuItem, guest: Guest | null): boolean {
-  if (!guest) return false;
-  const flags = new Set(guest.dietary_flags);
-  const allergenMap: Record<string, DietaryFlag> = { shellfish: 'shellfish_allergy', nuts: 'nut_allergy' };
-  for (const a of item.allergens) {
-    const flag = allergenMap[a];
-    if (flag && flags.has(flag)) return true;
-  }
-  if (flags.has('vegan') && !item.dietary_tags.includes('vegan')) return true;
-  if (flags.has('vegetarian') && !item.dietary_tags.includes('vegetarian') && !item.dietary_tags.includes('vegan')) return true;
-  if (flags.has('gluten_free') && item.allergens.includes('gluten')) return true;
-  if (flags.has('dairy_free') && item.allergens.includes('dairy')) return true;
-  return false;
-}
-
 export function NightForm({ token, menu, guest, existing, canEdit, lang, paymentsOn, hasCard }: Props) {
   const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
   const router = useRouter();
@@ -52,15 +32,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
   const isPizza = !isBuffet && isPizzaNight(menu.service_date);
   const coverPrice = menu.cover_price_cents ?? BUFFET_PRICE_CENTS;
 
-  const itemsByCourse = useMemo(() => {
-    const map: Record<Course, MenuItem[]> = { starter: [], main: [], dessert: [], side: [], amuse: [] };
-    for (const it of menu.items) if (!itemBlockedByGuest(it, guest)) map[it.course].push(it);
-    return map;
-  }, [menu.items, guest]);
-
-
-  // Sides are not chosen: they come with the main course (shown for information).
-  const sides = useMemo(() => menu.items.filter((it) => it.course === 'side'), [menu.items]);
+  const itemsByCourse = useMemo(() => groupItems(menu.items, guest.dietary_flags), [menu.items, guest]);
 
   type Seat = Record<Course, string | null>;
   const emptySeat = (): Seat => ({ starter: null, main: null, dessert: null, side: null, amuse: null });
@@ -99,7 +71,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
     setActiveSeat((a) => Math.min(a, n - 1));
   }
 
-  function choose(seatIdx: number, course: Course, itemId: string) {
+  function choose(seatIdx: number, course: Course, itemId: string | null) {
     setSeats((prev) => prev.map((st, i) => (i === seatIdx ? { ...st, [course]: itemId } : st)));
   }
 
@@ -107,7 +79,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
     setSeats((prev) => prev.map((st, i) => (i === to ? { ...prev[from] } : st)));
   }
 
-  const seatComplete = (st: Seat) => COURSES.every((c) => itemsByCourse[c.key].length === 0 || !!st[c.key]);
+  const seatComplete = (st: Seat) => missingCourse(st, itemsByCourse) === null;
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Order | null>(null);
@@ -118,7 +90,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
   const cardLabel = guest.card_last4 ? `${guest.card_brand ?? ''} •••• ${guest.card_last4}`.trim() : null;
 
   const seatTotal = (st: Seat) =>
-    COURSES.reduce((acc, c) => acc + (menu.items.find((i) => i.id === st[c.key])?.price_cents ?? 0), 0);
+    COURSES.reduce((acc, c) => acc + (billedCents(menu.items.find((i) => i.id === st[c.key]))), 0);
   const total = isBuffet ? coverPrice * coverCount : seats.reduce((acc, st) => acc + seatTotal(st), 0);
 
   function submit() {
@@ -127,7 +99,12 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
       const missing = seats.findIndex((st) => !seatComplete(st));
       if (missing >= 0) {
         setActiveSeat(missing);
-        setError(t(`Guest ${missing + 1} still needs a dish for each course.`, `Il manque un plat pour le convive ${missing + 1}.`));
+        const course = missingCourse(seats[missing], itemsByCourse);
+        const what = course === 'side' ? t('a side to go with the main', 'un accompagnement avec le plat')
+          : course === 'main' ? t(isPizza ? 'a pizza' : 'a main course', isPizza ? 'une pizza' : 'un plat')
+          : t('a starter', 'une entrée');
+        setError(t(`Guest ${missing + 1} still needs ${what}.`, `Le convive ${missing + 1} doit encore choisir ${what}.`));
+        document.getElementById(`course-${course}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
     }
@@ -152,6 +129,11 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
         }),
       });
       if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        if (e.code === 'menu_changed') {
+          setError(t('The menu for this night has just been updated. Reload the page and choose again.', 'Le menu de cette soirée vient d\u2019être mis à jour. Rechargez la page et refaites votre choix.'));
+          return;
+        }
         setError(t('Something went wrong. Please try again.', 'Un problème est survenu. Merci de réessayer.'));
         return;
       }
@@ -268,7 +250,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
             <p className={styles.finePrint} style={{ marginTop: 8 }}>
               {isPizza
                 ? t('Each guest chooses their own pizza. Pizzas are delivered from Sandy\u2019s Orange for 19:00.', 'Chaque convive choisit sa pizza. Les pizzas sont livrées par Sandy\u2019s Orange pour 19 h.')
-                : t('Each guest chooses their own starter, main and dessert.', 'Chaque convive choisit son entrée, son plat et son dessert.')}
+                : t('Each guest chooses their own starter, main and side. The side is included with the main. Dessert is optional.', 'Chaque convive choisit son entrée, son plat et son accompagnement. L\u2019accompagnement est compris avec le plat. Le dessert est facultatif.')}
             </p>
           </section>
 
@@ -295,8 +277,11 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
           )}
 
           {COURSES.map((c) => itemsByCourse[c.key].length > 0 && (
-            <section key={`${activeSeat}-${c.key}`} className={styles.course}>
-              <h2 className={styles.courseTitle}>{isPizza && c.key === 'main' ? t('Your pizza', 'Votre pizza') : lang === 'fr' ? c.label_fr : c.label}</h2>
+            <section key={`${activeSeat}-${c.key}`} id={`course-${c.key}`} className={styles.course}>
+              <h2 className={styles.courseTitle}>{isPizza && c.key === 'main' ? t('Your pizza', 'Votre pizza') : lang === 'fr' ? c.label_fr : c.label}
+                {c.key === 'side' && <span className={styles.courseHint}>{t('served with your main, included in its price', 'servi avec votre plat, compris dans son prix')}</span>}
+                {!c.required && <span className={styles.courseHint}>{t('optional', 'facultatif')}</span>}
+              </h2>
               <div className={styles.choices}>
                 {itemsByCourse[c.key].map((item) => {
                   const selected = seats[activeSeat][c.key] === item.id;
@@ -312,29 +297,24 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
                       <span className={styles.choiceName}>{lang === 'fr' && item.name_fr ? item.name_fr : item.name}</span>
                       {item.description && <span className={styles.choiceDesc}>{lang === 'fr' && item.description_fr ? item.description_fr : item.description}</span>}
                       {item.allergens.length > 0 && <span className={styles.choiceAllergens}>{item.allergens.join(' · ')}</span>}
-                      {item.price_cents != null && <span className={styles.choicePrice}>{formatEuro(item.price_cents, lang)}</span>}
+                      {item.price_cents != null && c.key !== 'side' && <span className={styles.choicePrice}>{formatEuro(item.price_cents, lang)}</span>}
                     </button>
                   );
                 })}
+                {!c.required && (
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    className={seats[activeSeat][c.key] ? styles.choice : styles.choiceSelected}
+                    onClick={() => choose(activeSeat, c.key, null)}
+                    aria-pressed={!seats[activeSeat][c.key]}
+                  >
+                    <span className={styles.choiceName} style={{ marginBottom: 0 }}>{t('No dessert', 'Sans dessert')}</span>
+                  </button>
+                )}
               </div>
             </section>
           ))}
-
-          {sides.length > 0 && (
-            <section className={styles.course}>
-              <h2 className={styles.courseTitle}>{t('Served with', 'Accompagnements')}</h2>
-              <div className={styles.choices}>
-                {sides.map((item) => (
-                  <div key={item.id} className={styles.choice} style={{ cursor: 'default' }}>
-                    <span className={styles.choiceName}>{lang === 'fr' && item.name_fr ? item.name_fr : item.name}</span>
-                    {item.description && <span className={styles.choiceDesc}>{lang === 'fr' && item.description_fr ? item.description_fr : item.description}</span>}
-                    {item.allergens.length > 0 && <span className={styles.choiceAllergens}>{item.allergens.join(' · ')}</span>}
-                  </div>
-                ))}
-              </div>
-              <p className={styles.finePrint}>{t('Sides are served with the main course and included in its price.', 'Les accompagnements sont servis avec le plat et compris dans son prix.')}</p>
-            </section>
-          )}
 
           <section className={styles.course}>
             <label className={styles.field}>

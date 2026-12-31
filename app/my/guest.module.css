@@ -327,3 +327,21 @@
 }
 .weekList li:last-child { border-bottom: none; }
 .weekDay { font-weight: 600; color: var(--ink); }
+
+/* small print beside a course title: "included", "optional" */
+.courseHint { display: block; margin-top: 4px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-style: normal; font-size: 13px; color: #6F6A60; }
+
+/* Reviews */
+.stars { border: 0; margin: 0; padding: 0; }
+.stars legend { font-size: 0.92rem; color: var(--ink-soft); padding: 0; margin-bottom: 6px; }
+.stars > div { display: flex; gap: 4px; }
+.stars p { margin: 4px 0 0; font-size: 0.92rem; color: var(--ink-soft); }
+.star, .starOn { position: relative; width: 48px; height: 48px; display: grid; place-items: center; font-size: 38px; line-height: 1; cursor: pointer; color: #D5CAB4; border-radius: 8px; }
+.starOn { color: #B8873F; }
+.star input, .starOn input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.star:focus-within, .starOn:focus-within { outline: 2px solid #8A6420; }
+.reviews { margin-top: 40px; padding-top: 28px; border-top: 1px solid #E2D9C6; }
+.reviewItem { margin: 0 0 18px; }
+.reviewItem p { margin: 4px 0; line-height: 1.55; overflow-wrap: anywhere; }
+.reviewStars { color: #8A6420; letter-spacing: 2px; }
+.reviewItem footer { font-size: 0.88rem; color: var(--ink-soft); }

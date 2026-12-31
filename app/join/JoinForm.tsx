@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useFormState, useFormStatus } from 'react-dom';
 import { registerGuest, type JoinResult } from './actions';
+import type { PublicReview } from '@/lib/reviews';
+import { formatServiceDate } from '@/lib/time';
 import { WEEK_LINES, WEEK_FOOT } from '@/lib/week';
 import styles from '@/app/my/guest.module.css';
 
@@ -19,7 +21,7 @@ const FLAGS: { key: string; en: string; fr: string }[] = [
   { key: 'halal', en: 'Halal', fr: 'Halal' },
 ];
 
-export function JoinForm({ src, initialLang, cardRequired }: { src: string; initialLang: 'en' | 'fr'; cardRequired: boolean }) {
+export function JoinForm({ src, initialLang, cardRequired, reviews }: { src: string; initialLang: 'en' | 'fr'; cardRequired: boolean; reviews: { list: PublicReview[]; average: number; count: number } }) {
   const [lang, setLang] = useState<'en' | 'fr'>(initialLang);
   const [state, action] = useFormState<JoinResult | null, FormData>(registerGuest, null);
   const t = (en: string, fr: string) => (lang === 'fr' ? fr : en);
@@ -142,6 +144,22 @@ export function JoinForm({ src, initialLang, cardRequired }: { src: string; init
           )}
         </p>}
       </form>
+
+      {reviews.count > 0 && (
+        <section className={styles.reviews} aria-labelledby="guest-reviews">
+          <h2 id="guest-reviews" className={styles.courseTitle}>{t('What our guests say', 'L\u2019avis de nos convives')}</h2>
+          <p className={styles.finePrint} style={{ marginTop: 0 }}>
+            {reviews.average.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5 · {reviews.count} {t(`review${reviews.count === 1 ? '' : 's'} shown, from guests who dined here`, `avis affiché${reviews.count === 1 ? '' : 's'}, de convives ayant dîné ici`)}
+          </p>
+          {reviews.list.map((r, i) => (
+            <article key={i} className={styles.reviewItem}>
+              <span className={styles.reviewStars} role="img" aria-label={`${r.rating}/5`}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+              <p>{r.comment}</p>
+              <footer>{r.name || t('Guest', 'Convive')} · {formatServiceDate(r.date, lang)}</footer>
+            </article>
+          ))}
+        </section>
+      )}
     </main>
   );
 }

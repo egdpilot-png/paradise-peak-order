@@ -110,7 +110,7 @@ ${weekTable('en')}`;
 
 // -------------------- 2. Booking confirmed / updated --------------------
 
-export async function sendBookingEmail(order: Order, guest: Guest | null, stayUrl: string, kind: 'new' | 'updated'): Promise<boolean> {
+export async function sendBookingEmail(order: Order, guest: Guest | null, stayUrl: string, kind: 'new' | 'updated' | 'late'): Promise<boolean> {
   if (!guest?.email) return false;
   const lang: Lang = guest.language === 'fr' ? 'fr' : 'en';
   const svc = sbService();
@@ -126,7 +126,7 @@ export async function sendBookingEmail(order: Order, guest: Guest | null, stayUr
 
   let plates = '';
   if (!isBuffet) {
-    const order3 = ['starter', 'main', 'dessert'];
+    const order3 = ['starter', 'main', 'side', 'dessert'];
     for (let seat = 1; seat <= order.cover_count; seat++) {
       const rows = (order.items ?? []).filter((i) => (i.seat ?? 1) === seat).sort((a, b) => order3.indexOf(a.course) - order3.indexOf(b.course));
       if (!rows.length) continue;
@@ -141,6 +141,16 @@ export async function sendBookingEmail(order: Order, guest: Guest | null, stayUr
   const payEn = card
     ? `<p>Payment: your card <strong>${esc(card)}</strong> will be charged <strong>${eur(total)}</strong> at 10:00 on ${esc(date)}. Nothing is charged before then.</p>`
     : '';
+
+  // Same-day booking: already paid, so no "charged at 10:00" and no free changes.
+  if (kind === 'late') {
+    const subject = lang === 'fr' ? `Dîner confirmé et payé — ${date}` : `Dinner confirmed and paid — ${date}`;
+    const summary = `<p><strong>${esc(date)}</strong> · ${isBuffet ? 'Buffet' : lang === 'fr' ? 'Menu à l\u2019assiette' : 'Plated menu'}${m ? ` · ${esc((lang === 'fr' ? m.title_fr : null) ?? m.title)}` : ''}<br>${order.cover_count} ${lang === 'fr' ? 'adulte(s)' : 'adult(s)'}</p>${plates}${order.notes ? `<p>Note${lang === 'fr' ? ' ' : ''}: ${esc(order.notes)}</p>` : ''}`;
+    const html = lang === 'fr'
+      ? `<p>Référence <strong>${esc(order.order_ref)}</strong></p>${summary}<p>Payé par carte aujourd'hui : <strong>${eur(total)}</strong>. Cet e-mail est votre reçu.</p><p>Cette réservation du jour même est définitive : elle ne peut plus être modifiée ni remboursée. Le dîner est servi à partir de 19h00.</p><p style="font-size:13px;color:#6F6A60">Vendeur : SAS ALLEN (Pirate by Night), Grand Case, Saint-Martin.</p>${button(stayUrl, 'Ma page')}`
+      : `<p>Reference <strong>${esc(order.order_ref)}</strong></p>${summary}<p>Paid by card today: <strong>${eur(total)}</strong>. This email is your receipt.</p><p>This same-day booking is final: it cannot be changed or refunded. Dinner is served from 19:00.</p><p style="font-size:13px;color:#6F6A60">Seller: SAS ALLEN (Pirate by Night), Grand Case, Saint-Martin.</p>${button(stayUrl, 'My page')}`;
+    return send({ to: guest.email, cc: PARTNER_CC, subject, html: layout(lang, subject, html), text: `${subject}\n${order.order_ref} — ${eur(total)}\n${stayUrl}\n` });
+  }
 
   const subject = lang === 'fr'
     ? `${kind === 'new' ? 'Dîner réservé' : 'Dîner modifié'} — ${date}`
@@ -267,4 +277,44 @@ export async function sendChargeRunSummary(serviceDate: string, lines: ChargeRun
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;line-height:1.4;width:100%">${[...problems, ...charged].map(row).join('')}</table>
 ${button(`${APP_URL}/dashboard/tonight?date=${serviceDate}`, 'Open the dashboard')}`;
   return send({ to: ADMIN_EMAIL, subject, html: layout('en', subject, html), text: `${subject}\n` });
+}
+
+// -------------------- 8. Late bookings --------------------
+
+/** Payment link for a same-day booking, sent when staff press "Email the link". */
+export async function sendPaymentLinkEmail(order: Order, guest: Guest, url: string): Promise<boolean> {
+  if (!guest.email) return false;
+  const lang: Lang = guest.language === 'fr' ? 'fr' : 'en';
+  const first = guest.guest_name.split(' ')[0];
+  const amount = eur(order.total_cents ?? 0);
+  const subject = lang === 'fr' ? 'Votre dîner de ce soir — à payer avant 14h00' : 'Your dinner tonight — please pay before 14:00';
+  const html = lang === 'fr'
+    ? `<p>Bonjour ${esc(first)},</p><p>Votre dîner de ce soir est prêt à être confirmé : ${order.cover_count} adulte(s), <strong>${amount}</strong>.</p><p>Merci de vérifier vos choix et de payer <strong>avant 14h00 aujourd'hui</strong>. Sans paiement, rien n'est réservé.</p>${button(url, 'Vérifier et payer')}`
+    : `<p>Hello ${esc(first)},</p><p>Your dinner tonight is ready to confirm: ${order.cover_count} adult(s), <strong>${amount}</strong>.</p><p>Please check your choices and pay <strong>before 14:00 today</strong>. Nothing is booked until it is paid.</p>${button(url, 'Check and pay')}`;
+  return send({ to: guest.email, subject, html: layout(lang, subject, html), text: `${subject}\n${amount}\n${url}\n` });
+}
+
+/** Tells the kitchen office that a paid booking was added after the 10:00 cut-off. */
+export async function sendLateBookingAlert(order: Order, guest: Guest, plates: string[], warning?: string): Promise<boolean> {
+  const subject = `${warning ? 'CHECK PAYMENT — ' : ''}Late booking added: ${guest.guest_name}, ${order.cover_count} cover(s) tonight`;
+  const html = `${warning ? `<p><strong>${esc(warning)}</strong></p>` : ''}<p><strong>${esc(order.order_ref)}</strong> · room ${esc(order.room_number)} · ${esc(guest.guest_name)} · ${order.cover_count} cover(s) · paid <strong>${eur(order.total_cents ?? 0)}</strong></p>
+${plates.length ? `<ul>${plates.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '<p>Buffet.</p>'}
+${guest.dietary_flags.length || guest.allergy_notes ? `<p><strong>Diet and allergies:</strong> ${esc([guest.dietary_flags.join(', ').replace(/_/g, ' '), guest.allergy_notes].filter(Boolean).join(' — '))}</p>` : ''}
+${order.notes ? `<p>Note: ${esc(order.notes)}</p>` : ''}
+${button(`${APP_URL}/dashboard/tonight?date=${order.service_date}`, 'Open the dashboard')}`;
+  return send({ to: ADMIN_EMAIL, subject, html: layout('en', 'Late booking', html), text: `${subject}\n${order.order_ref}\n${plates.join('\n')}\n` });
+}
+
+// -------------------- 9. Review request --------------------
+
+export async function sendReviewRequestEmail(order: Pick<Order, 'service_date'>, guest: Guest, url: string): Promise<boolean> {
+  if (!guest.email) return false;
+  const lang: Lang = guest.language === 'fr' ? 'fr' : 'en';
+  const first = guest.guest_name.split(' ')[0];
+  const date = fmtDate(order.service_date, lang);
+  const subject = lang === 'fr' ? 'Comment était votre dîner ?' : 'How was your dinner?';
+  const html = lang === 'fr'
+    ? `<p>Bonjour ${esc(first)},</p><p>Merci d'avoir dîné avec nous le <strong>${esc(date)}</strong>. Votre avis nous aide à nous améliorer : une note et quelques mots suffisent.</p>${button(url, 'Donner mon avis')}`
+    : `<p>Hello ${esc(first)},</p><p>Thank you for dining with us on <strong>${esc(date)}</strong>. Your opinion helps us improve: a rating and a few words are enough.</p>${button(url, 'Leave a review')}`;
+  return send({ to: guest.email, subject, html: layout(lang, subject, html), text: `${subject}\n${url}\n` });
 }

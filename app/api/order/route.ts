@@ -3,10 +3,11 @@
 // token, never from the body. Enforces the 10:00 window server-side.
 
 import { NextResponse } from 'next/server';
-import { upsertOrder, loadGuestById, loadOrderForRoomDate } from '@/lib/supabase';
+import { upsertOrder, loadGuestById, loadMenuForDate, loadOrderForRoomDate } from '@/lib/supabase';
 import { sendBookingEmail } from '@/lib/email';
 import type { Guest } from '@/lib/types';
 import { isOrderingOpen, nightKind } from '@/lib/time';
+import { choicesMenuError, choicesShapeError } from '@/lib/choices';
 import { verifyToken } from '@/lib/token';
 import { createCardSetupSession, hasUsableCard, stripeEnabled } from '@/lib/stripe';
 
@@ -23,17 +24,9 @@ export async function POST(req: Request) {
 
   if (!menuId || !serviceDate || !coverCount) return NextResponse.json({ error: 'missing fields' }, { status: 400 });
   if (typeof coverCount !== 'number' || coverCount < 1 || coverCount > 8) return NextResponse.json({ error: 'invalid cover_count' }, { status: 400 });
-  if (!Array.isArray(choices)) return NextResponse.json({ error: 'invalid choices' }, { status: 400 });
-  const seen = new Set<string>();
-  for (const c of choices) {
-    if (!c || typeof c.menuItemId !== 'string' || typeof c.course !== 'string') return NextResponse.json({ error: 'invalid choice' }, { status: 400 });
-    const seat = c.seat ?? 1;
-    if (!Number.isInteger(seat) || seat < 1 || seat > coverCount) return NextResponse.json({ error: 'seat outside party' }, { status: 400 });
-    const key = `${seat}:${c.course}`;
-    if (seen.has(key)) return NextResponse.json({ error: 'duplicate course for a seat' }, { status: 400 });
-    seen.add(key);
-    if (c.note != null && (typeof c.note !== 'string' || c.note.length > 200)) return NextResponse.json({ error: 'note too long' }, { status: 400 });
-  }
+  if (!Number.isInteger(coverCount)) return NextResponse.json({ error: 'invalid cover_count' }, { status: 400 });
+  const shape = choicesShapeError(choices, coverCount);
+  if (shape) return NextResponse.json({ error: shape }, { status: 400 });
   if (nightKind(serviceDate) === 'closed') return NextResponse.json({ error: 'no service on this date' }, { status: 409 });
   if (!isOrderingOpen(serviceDate)) return NextResponse.json({ error: 'ordering window has closed for this date' }, { status: 409 });
 
@@ -49,6 +42,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'date outside stay' }, { status: 409 });
     }
   }
+
+  // The dishes must come from the menu published for that night, and each guest
+  // needs a starter, a main and its side. Dessert is optional.
+  const menu = await loadMenuForDate(serviceDate);
+  if (!menu || menu.id !== menuId) return NextResponse.json({ error: 'the menu for this night has changed', code: 'menu_changed' }, { status: 409 });
+  const wrong = choicesMenuError(menu, choices, coverCount, guest);
+  if (wrong) return NextResponse.json({ error: wrong, code: 'choices' }, { status: 400 });
 
   // With payments on, a guest's first booking waits for a card: it is saved as
   // a draft, the guest goes to Stripe's secure page, and it is confirmed on

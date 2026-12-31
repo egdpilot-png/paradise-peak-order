@@ -40,8 +40,10 @@ export async function getDashboardUser(): Promise<DashboardUser | null> {
   return data as DashboardUser;
 }
 
-export function canAct(user: DashboardUser | null, action: 'view' | 'kitchen_action'): boolean {
+export function canAct(user: DashboardUser | null, action: 'view' | 'kitchen_action' | 'property_action'): boolean {
   if (!user) return false;
   if (action === 'view') return true;
+  // Late bookings and guest reviews: the office and Paradise Peak management.
+  if (action === 'property_action') return user.role === 'property_manager' || user.role === 'admin';
   return user.role === 'kitchen_ops' || user.role === 'admin';
 }
