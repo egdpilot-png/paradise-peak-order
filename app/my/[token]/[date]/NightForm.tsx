@@ -165,7 +165,7 @@ export function NightForm({ token, menu, guest, existing, canEdit, lang, payment
   }, []);
   const anyPhoto = useMemo(() => menu.items.some((i) => !!i.photo_url), [menu.items]);
   const photoNote = anyPhoto ? (
-    <p className={styles.finePrint} style={{ marginTop: 10 }}>
+    <p className={styles.finePrint} style={{ marginTop: 10, marginBottom: 28 }}>
       {t('Photos are serving suggestions: your plate may look different. Tap a photo to enlarge it.', 'Photos non contractuelles : suggestions de présentation. Touchez une photo pour l\u2019agrandir.')}
     </p>
   ) : null;
