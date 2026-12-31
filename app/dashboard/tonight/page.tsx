@@ -9,6 +9,7 @@ import {
   loadAllergyMatrix,
   loadRoomRows,
 } from '@/lib/dashboard';
+import { reconcileLateOrders } from '@/lib/late';
 import { DashboardShell } from './DashboardShell';
 
 interface Props {
@@ -28,6 +29,8 @@ export default async function TonightPage({ searchParams }: Props) {
 
   const params = await searchParams;
   const date = params.date ?? todayInMarigot();
+
+  if (date === todayInMarigot()) { try { await reconcileLateOrders(date); } catch (err) { console.error('[tonight] reconcile', err); } }
 
   const [summary, tally, allergies, rooms] = await Promise.all([
     loadTonightSummary(date),

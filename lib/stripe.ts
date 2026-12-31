@@ -210,3 +210,64 @@ export async function chargeOrder(order: Pick<Order, 'id' | 'order_ref' | 'servi
   }
   return { ok: false, reason: last, code: 'network', paymentIntentId: null };
 }
+
+// ---------------------------------------------------------------------------
+// Late bookings: the guest pays at once on Stripe's page
+// ---------------------------------------------------------------------------
+
+export interface PaymentPage {
+  id: string;
+  url: string | null;
+  status: 'open' | 'complete' | 'expired';
+  paid: boolean;
+  amount: number;
+  orderId: string | null;
+  paymentIntentId: string | null;
+  email: string | null;
+}
+
+function toPaymentPage(s: any): PaymentPage {
+  return {
+    id: s.id, url: s.url ?? null, status: s.status, paid: s.payment_status === 'paid', amount: s.amount_total ?? 0,
+    orderId: s.metadata?.order_id ?? null,
+    paymentIntentId: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null,
+    email: s.customer_details?.email ?? null,
+  };
+}
+
+/** Stripe-hosted page that takes the full amount of one dinner immediately. */
+export async function createPaymentPage(order: Order, guest: Guest, opts: { successUrl: string; cancelUrl: string; closesAt: Date }): Promise<PaymentPage> {
+  const fr = guest.language === 'fr';
+  const meta = { order_id: order.id, order_ref: order.order_ref, service_date: order.service_date, guest_id: guest.id, property: 'paradise_peak', kind: 'late_booking' };
+  // Stripe keeps a page open for at least 30 minutes.
+  const expires = Math.max(opts.closesAt.getTime(), Date.now() + 31 * 60_000);
+  const session = await call('POST', '/v1/checkout/sessions', {
+    mode: 'payment',
+    ...(hasUsableCard(guest) ? { customer: guest.stripe_customer_id } : { customer_email: guest.email || undefined }),
+    payment_method_types: ['card'],
+    locale: fr ? 'fr' : 'en',
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency: 'eur', unit_amount: order.total_cents,
+        product_data: { name: fr ? `Dîner du ${order.service_date} à The Paradise Peak` : `Dinner on ${order.service_date} at The Paradise Peak`, description: `${order.order_ref} · ${order.cover_count} ${fr ? 'couvert(s)' : 'cover(s)'}` },
+      },
+    }],
+    payment_intent_data: { description: `Dinner at the Peak — ${order.service_date} — ${order.order_ref} — ${order.cover_count} cover(s) — late booking`, metadata: meta },
+    metadata: meta,
+    expires_at: Math.floor(expires / 1000),
+    success_url: opts.successUrl,
+    cancel_url: opts.cancelUrl,
+  });
+  if (!(session as any).url) throw new Error('Stripe returned no payment page');
+  return toPaymentPage(session);
+}
+
+export async function getPaymentPage(id: string): Promise<PaymentPage> {
+  return toPaymentPage(await call('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`));
+}
+
+/** Close an open payment page so it can no longer be paid. */
+export async function expirePaymentPage(id: string): Promise<void> {
+  await call('POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`);
+}

@@ -52,6 +52,8 @@ export async function registerGuest(_prev: JoinResult | null, formData: FormData
     .select('id, room_number')
     .eq('email', email)
     .eq('check_in', checkIn)
+    .order('created_at')   // an extra-diners booking repeats the email: keep the original
+    .limit(1)
     .maybeSingle();
 
   let guestId: string;

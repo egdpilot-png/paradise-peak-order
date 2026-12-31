@@ -22,7 +22,7 @@ interface Props {
 const PLATED: CourseType[] = ['starter', 'main', 'side', 'dessert'];
 const BUFFET: CourseType[] = ['starter', 'main', 'side', 'dessert'];
 const COURSE_LABEL: Record<CourseType, string> = {
-  amuse: 'To awaken', starter: 'To begin', main: 'Main course', side: 'On the side', dessert: 'To finish',
+  amuse: 'To awaken', starter: 'To begin', main: 'Main course', side: 'Your side', dessert: 'To finish',
 };
 
 export function GuestPreview({ state, label, dishById }: Props) {
@@ -46,7 +46,7 @@ export function GuestPreview({ state, label, dishById }: Props) {
             if (!ids.length) return null;
             return (
               <section key={course} className={styles.previewCourse}>
-                <h3 className={styles.previewCourseTitle}>{COURSE_LABEL[course]}</h3>
+                <h3 className={styles.previewCourseTitle}>{COURSE_LABEL[course]}{!isBuffet && course === 'side' ? ' · one included with the main' : !isBuffet && course === 'dessert' ? ' · optional' : ''}</h3>
                 <div className={styles.previewChoices}>
                   {ids.map((id, i) => {
                     const d = dishById.get(id);
@@ -54,7 +54,7 @@ export function GuestPreview({ state, label, dishById }: Props) {
                     return (
                       <div key={id} className={!isBuffet && i === 0 ? styles.previewChoiceOn : styles.previewChoice}>
                         <span className={styles.previewChoiceName}>
-                          {d.name}{!isBuffet && d.price_eur != null ? ` · ${d.price_eur} €` : ''}
+                          {d.name}{!isBuffet && course !== 'side' && d.price_eur != null ? ` · ${d.price_eur} €` : ''}
                         </span>
                         {d.description && (
                           <span className={styles.previewChoiceDesc}>{d.description}</span>

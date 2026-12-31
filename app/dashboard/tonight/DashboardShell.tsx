@@ -96,6 +96,7 @@ export function DashboardShell({ user, date, canKitchenAct, initialData, kiosk =
         userName={user.display_name ?? user.email}
         lastPing={lastPing}
         kiosk={kiosk}
+        canProperty={user.role !== 'kitchen_ops'}
       />
       <main className={styles.main}>
         <KpiTiles summary={summary} />

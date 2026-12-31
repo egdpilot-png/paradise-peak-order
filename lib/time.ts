@@ -65,6 +65,16 @@ export function isBeforeHardLock(serviceDate: string): boolean {
   return isBeforeCutoff(serviceDate, HARD_LOCK_HOUR);
 }
 
+/** Same-day bookings taken by the office: after 10:00 and before 14:00 on the day itself. */
+export function isLateBookingOpen(serviceDate: string): boolean {
+  return serviceDate === todayInMarigot() && !isOrderingOpen(serviceDate) && isBeforeHardLock(serviceDate);
+}
+
+/** 14:00 in Marigot (UTC-4 all year) on the service date. */
+export function hardLockAt(serviceDate: string): Date {
+  return new Date(`${serviceDate}T${String(HARD_LOCK_HOUR + 4).padStart(2, '0')}:00:00Z`);
+}
+
 export type WindowState = 'open' | 'late' | 'past_hard_lock' | 'past_service';
 
 export function windowState(serviceDate: string): WindowState {

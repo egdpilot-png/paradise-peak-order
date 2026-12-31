@@ -4,6 +4,7 @@
 
 import { NextResponse } from 'next/server';
 import { getDashboardUser } from '@/lib/auth';
+import { plateLine } from '@/lib/plates';
 import { loadTonightSummary, loadRoomRows, loadAllergyMatrix } from '@/lib/dashboard';
 
 export const runtime = 'nodejs';
@@ -83,7 +84,9 @@ export async function GET(req: Request) {
   const roomsHtml = rooms.length === 0
     ? `<section class="page"><div class="empty">No rooms occupied for ${esc(dateLabel)}.</div></section>`
     : rooms.map(r => {
-      const coursesHtml = (r.courses ?? []).length === 0
+      const coursesHtml = r.plates.length > 0
+        ? `<ul class="courses">` + r.plates.map(p => `<li><span class="course-label">Guest ${p.seat}</span> <span class="course-dish">${esc(plateLine(p))}</span></li>`).join('') + `</ul>`
+        : (r.courses ?? []).length === 0
         ? '<div class="no-order">— no order submitted —</div>'
         : `<ul class="courses">` +
           r.courses.map(c => `<li><span class="course-label">${esc(courseLabel(c.course))}</span> <span class="course-dish">${c.qty && c.qty > 1 ? c.qty + '× ' : ''}${esc(c.dish_name)}${c.notes ? ' — ' + esc(c.notes) : ''}</span></li>`).join('') +
